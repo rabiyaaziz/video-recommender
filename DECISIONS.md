@@ -64,3 +64,25 @@
 - **Why bucket:** Counts are small integers (max = number of watched videos), so there are few buckets. At small k it only sorts the top few buckets. It was fastest in both cases.
 - **Heap:** about 5× faster than sort at small k (O(m log k)), but slowest at k = None, where `nsmallest` falls back to a full sort plus a key call per item.
 - **Trade-off:** Bucket's worst case (every video ties) is still O(m log m) because of the tie rule, no worse than sort. Big-O alone would not have predicted these constants, which is why I measured.
+
+## 10. Web framework: FastAPI + Uvicorn
+- **Decision:** Serve recommendations through FastAPI, run by Uvicorn.
+- **Options:** Flask, Django, FastAPI.
+- **Why:** FastAPI validates inputs from type hints and auto-generates interactive docs (`/docs`); Flask needs both added by hand, and Django is a full web framework, far more than one endpoint needs. FastAPI doesn't listen for requests itself, so it needs an ASGI server: Uvicorn is the standard one.
+- **Trade-off:** One more dependency (a server) than a script, and FastAPI is newer than Flask.
+
+## 11. Validate input at the API edge
+- **Decision:** `watched` is required and `k` must be ≥ 1 (`Query(ge=1)`); invalid requests get a 422 with a clear message.
+- **Why:** I found a bug by sending `k=-1`: `rank_bucket` returned everything while `rank_sort` dropped the last item, so the two strategies disagreed. Invalid input is now rejected where it enters, so the internal functions can trust their inputs.
+- **Trade-off:** Validation lives in the API, so other callers of `recommend()` must pass a valid `k` themselves.
+
+## 12. Unknown video IDs: skip, report and log
+- **Decision:** Unknown IDs are skipped, returned in `unknown_ids`, and logged as a warning.
+- **Options:** Skip silently, reject the whole request (400), or skip and report.
+- **Why:** One deleted video shouldn't block all recommendations (rules out 400), but silently skipping hides the problem. The calling app's developer sees `unknown_ids`; I see the warning in the server logs.
+- **Trade-off:** A slightly bigger response.
+
+## 13. Load the catalog once at startup
+- **Decision:** `load_graph()` runs once when the server starts, not on every request.
+- **Why:** Re-reading the JSON file on every request wastes disk I/O for identical data.
+- **Trade-off:** Catalog changes need a server restart.
