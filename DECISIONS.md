@@ -75,6 +75,7 @@
 ## 11. Validate input at the API edge
 - **Decision:** `watched` is required and `k` must be ≥ 1 (`Query(ge=1)`); invalid requests get a 422 with a clear message.
 - **Why:** I found a bug by sending `k=-1`: `rank_bucket` returned everything while `rank_sort` dropped the last item, so the two strategies disagreed. Invalid input is now rejected where it enters, so the internal functions can trust their inputs.
+- **Whitespace:** each ID is stripped after splitting. Bug found: `watched=v1, v4` turned into `" v4"`, which was reported as unknown *and* v4 got recommended even though it was already watched. Only outer spaces are stripped; an ID like `"v 4"` is left as-is so it shows up in `unknown_ids`. I first used `.index()` to replace each item, but that rescans the list every time (O(n²)), so I switched to an index loop (O(n)).
 - **Trade-off:** Validation lives in the API, so other callers of `recommend()` must pass a valid `k` themselves.
 
 ## 12. Unknown video IDs: skip, report and log

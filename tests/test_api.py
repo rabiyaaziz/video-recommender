@@ -25,3 +25,8 @@ def test_unknown_id_reported():
     response = client.get("/recommend?watched=v1,v99")
     assert response.status_code == 200
     assert response.json()["unknown_ids"] == ["v99"]
+
+
+def test_spaces_after_commas():
+    response = client.get("/recommend?watched=v1, v4&k=2")
+    assert response.json() == {"recommendations": ["v5", "v2"], "unknown_ids": []}

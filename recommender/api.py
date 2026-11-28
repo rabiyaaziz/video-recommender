@@ -15,6 +15,9 @@ graph = load_graph("data/videos.json")
 def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1)):
     watched_list = watched.split(",")
 
+    for i in range(len(watched_list)):
+        watched_list[i] = watched_list[i].strip()
+
     unknown = []
     
     for video_id in watched_list:
