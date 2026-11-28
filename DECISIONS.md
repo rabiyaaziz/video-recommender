@@ -22,6 +22,7 @@
 - **Why:** one command finds and runs every test automatically (files and
   functions named `test_*`), and shows exactly which assert failed and why.
   Plain `assert` keeps tests short and readable, vs. unittest's class boilerplate.
+- **Regression safety net:** the tests re-run in one command after every change. On Day 3, the refactor (splitting counting from ranking) kept all 5 tests passing, which proved nothing broke. API tests (TestClient) do the same for the endpoint, with no server needed.
 - **Trade-off:** one extra dependency to install, but it's the industry standard.
 
 ## 5. Ranking: count with a dict, then sort
