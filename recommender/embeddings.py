@@ -47,3 +47,6 @@ def similar(video_id, vectors_by_id, k=None):
             scores[other_id] = float(util.cos_sim(video_vector, other_vector))
     
     return rank_sort(scores, k)
+
+def meaning_scores(watched, vectors_by_id):
+    """Return {video_id: average similarity to the watched videos}, excluding watched ones."""
