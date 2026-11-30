@@ -9,12 +9,12 @@
 - **Why:** keeps data separate from code, human-readable, built into Python.
 - **Trade-off:** fine for a small catalog. In production I'd use a database for scale,
   safe concurrent updates, access control, and querying only what's needed.
-  Only `load_graph` would change.
+  Only the loaders (`load_graph`, `load_texts`) would change.
 
 ## 3. JSON shape: list of video records
-- **Why:** each video is a record with several fields (id, title, category, related);
-  a list of records is the standard JSON shape. The loader converts it into the
-  id → related dict the recommender needs, keeping only what's used.
+- **Why:** each video is a record with several fields (id, title, description, category, related);
+  a list of records is the standard JSON shape. Each loader converts it into the
+  dict its part of the recommender needs, keeping only what's used.
 
 ## 4. Testing: pytest
 - **Options:** pytest, unittest (built-in), manual print checks
@@ -30,13 +30,13 @@
 - **Options:** A set for deduping plus separate counting, or a dict alone.
 - **Why:** Dict keys are unique, so one dict both dedupes and counts. My interview version used `seen.add()` to dedupe; once I added counting, that became redundant, so I removed it. `seen` now holds only watched videos.
 - **Sorting:** `.sort()` sorts in place; `sorted()` would create a copy I don't need.
-- **Trade-off:** Sorting every candidate is O(m log m), even if I only need the top k. A heap could do O(m log k). I'll compare on Day 3.
+- **Trade-off:** Sorting every candidate is O(m log m), even if I only need the top k. A heap could do O(m log k). I compared them on Day 3: see #9.
 
 ## 6. Unknown video IDs
 - **Decision:** Skip watched IDs that aren't in the graph (`if watch in graph`).
 - **Options:** Crash with a KeyError, skip silently, or reject with an error.
 - **Why:** On Day 4, `watched` comes from a URL anyone can type. One bad ID shouldn't crash recommendations for everyone.
-- **Trade-off:** Skipping hides bad input. The API could return a 400 error instead (revisit on Day 4).
+- **Trade-off:** Skipping hides bad input. **Superseded by #12** (skip + report + log).
 
 ## 7. Separate counting from ranking
 - **Decision:** Split `recommend()` into `count_related()` (builds counts) and `rank_*()` (orders them). `recommend()` just calls both.
@@ -92,18 +92,20 @@
 ## 14. Embeddings: pretrained all-MiniLM-L6-v2
 - **Decision:** Turn each video's text into a 384-number vector with a small pretrained sentence model.
 - **Options:** Hand-labelled scores, word counting (TF-IDF), a bigger model (all-mpnet-base-v2), a paid API.
-- **Why:** Hand labels don't scale. Word counting scores 0 when two titles share no words ("Python Dicts" vs "Hash Maps Explained"). MiniLM is small (~90 MB), fast on a laptop, free and offline (no API key, no per-request cost), which also keeps the Cloud Run deploy cheap.
+- **Why:** Hand labels don't scale. Word counting scores 0 when two titles share no words ("Python Dicts" vs "Hash Maps Explained"). MiniLM is small (~90 MB), fast on a laptop, free and offline (no API key, no per-request cost), which should also keep the planned Cloud Run deploy cheap.
 - **Trade-off:** Less accurate than bigger models. The precision@k evaluation will show whether that matters.
 
 ## 15. Embed title + description, not title alone
 - **Decision:** Added a `description` to every video and embed `"title. description"`.
 - **Evidence** (`explore_embeddings.py`):
+
   | Text embedded | vs Hash Maps | vs Lo-fi |
   |---|---|---|
   | "Python Dicts" | 0.078 | 0.077 |
   | "Python Dictionaries" | 0.119 | 0.068 |
   | + descriptions | 0.463 | 0.114 |
-  | reworded copy (reference) | 0.916 | — |
+
+- **Reference:** the same description reworded scored 0.916, so ~0.9 means "same text", ~0.4–0.5 "same topic", ~0.1 "unrelated".
 - **Why:** 2–3 word titles carry too little meaning, and slang ("Dicts") isn't understood. With descriptions, same-topic videos clearly separate from unrelated ones.
 - **Trade-off:** Every video now needs a good description; clickbait text would mislead the model.
 
