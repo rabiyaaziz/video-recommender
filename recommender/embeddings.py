@@ -50,3 +50,23 @@ def similar(video_id, vectors_by_id, k=None):
 
 def meaning_scores(watched, vectors_by_id):
     """Return {video_id: average similarity to the watched videos}, excluding watched ones."""
+    scores = {}
+    watched_set = set(watched)
+
+    for candidate_id, candidate_vector in vectors_by_id.items():
+        if candidate_id in watched_set:
+            continue  # never recommend something already watched
+
+        total = 0
+        known_count = 0
+        for watched_id in watched:
+            if watched_id in vectors_by_id:  # skip unknown IDs like v99
+                watched_vector = vectors_by_id[watched_id]
+                total += float(util.cos_sim(candidate_vector, watched_vector))
+                known_count += 1
+
+        if known_count > 0:
+            scores[candidate_id] = total / known_count  # average similarity
+
+    return scores
+        
