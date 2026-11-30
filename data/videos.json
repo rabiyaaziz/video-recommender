@@ -1,10 +1,10 @@
 [
-  {"id": "v1", "title": "Intro to Python", "category": "coding", "related": ["v2", "v4", "v5"]},
-  {"id": "v2", "title": "Python Lists", "category": "coding", "related": ["v1"]},
-  {"id": "v3", "title": "Lo-fi Beats", "category": "music", "related": []},
-  {"id": "v4", "title": "Python Dicts", "category": "coding", "related": ["v1", "v5"]},
-  {"id": "v5", "title": "Hash Maps Explained", "category": "coding", "related": ["v1", "v4", "v6"]},
-  {"id": "v6", "title": "Big-O Basics", "category": "coding", "related": ["v5", "v7"]},
-  {"id": "v7", "title": "Binary Search", "category": "coding", "related": ["v6"]},
-  {"id": "v8", "title": "Study With Me", "category": "music", "related": ["v3"]}
+  {"id": "v1", "title": "Intro to Python", "description": "Beginner introduction to Python programming: variables, loops and functions", "category": "coding", "related": ["v2", "v4", "v5"]},
+  {"id": "v2", "title": "Python Lists", "description": "Store ordered collections of items in Python and access them by index", "category": "coding", "related": ["v1"]},
+  {"id": "v3", "title": "Lo-fi Beats", "description": "Relaxing lo-fi music to listen to while studying or working", "category": "music", "related": []},
+  {"id": "v4", "title": "Python Dicts", "description": "Store key-value pairs in Python with fast lookup by key", "category": "coding", "related": ["v1", "v5"]},
+  {"id": "v5", "title": "Hash Maps Explained", "description": "How hash maps store key-value pairs and look them up in constant time", "category": "coding", "related": ["v1", "v4", "v6"]},
+  {"id": "v6", "title": "Big-O Basics", "description": "Measure how an algorithm's running time grows with input size", "category": "coding", "related": ["v5", "v7"]},
+  {"id": "v7", "title": "Binary Search", "description": "Find an item in a sorted list by halving the search range each step", "category": "coding", "related": ["v6"]},
+  {"id": "v8", "title": "Study With Me", "description": "Study alongside someone in real time with calm background music", "category": "music", "related": ["v3"]}
 ]

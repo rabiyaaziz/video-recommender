@@ -88,3 +88,27 @@
 - **Decision:** `load_graph()` runs once when the server starts, not on every request.
 - **Why:** Re-reading the JSON file on every request wastes disk I/O for identical data.
 - **Trade-off:** Catalog changes need a server restart.
+
+## 14. Embeddings: pretrained all-MiniLM-L6-v2
+- **Decision:** Turn each video's text into a 384-number vector with a small pretrained sentence model.
+- **Options:** Hand-labelled scores, word counting (TF-IDF), a bigger model (all-mpnet-base-v2), a paid API.
+- **Why:** Hand labels don't scale. Word counting scores 0 when two titles share no words ("Python Dicts" vs "Hash Maps Explained"). MiniLM is small (~90 MB), fast on a laptop, free and offline (no API key, no per-request cost), which also keeps the Cloud Run deploy cheap.
+- **Trade-off:** Less accurate than bigger models. The precision@k evaluation will show whether that matters.
+
+## 15. Embed title + description, not title alone
+- **Decision:** Added a `description` to every video and embed `"title. description"`.
+- **Evidence** (`explore_embeddings.py`):
+  | Text embedded | vs Hash Maps | vs Lo-fi |
+  |---|---|---|
+  | "Python Dicts" | 0.078 | 0.077 |
+  | "Python Dictionaries" | 0.119 | 0.068 |
+  | + descriptions | 0.463 | 0.114 |
+  | reworded copy (reference) | 0.916 | — |
+- **Why:** 2–3 word titles carry too little meaning, and slang ("Dicts") isn't understood. With descriptions, same-topic videos clearly separate from unrelated ones.
+- **Trade-off:** Every video now needs a good description; clickbait text would mislead the model.
+
+## 16. Encode once, compare with cosine per request
+- **Decision:** `embed_all` encodes every video once; `similar()` only runs cosine similarity against the stored vectors, skipping the video itself, and reuses `rank_sort` (highest score first, ID as final tie-break).
+- **Why:** Encoding runs the model (slow); cosine is cheap math. Cosine compares direction (the mix of meaning), not size; the model's vectors are normalized, so it ranks the same as distance.
+- **Testing:** Tests use hand-made 2-number vectors, so they're fast and have known correct answers without loading the model.
+- **At scale:** New uploads would be encoded on upload and stored in a vector database; here, vectors are built at startup.
