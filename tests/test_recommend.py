@@ -21,7 +21,7 @@ def test_no_related_videos():
     assert result == []
 
 def test_unknown_id():
-    result = recommend(["v10"], graph)
+    result = recommend(["v999"], graph)
     assert result == []
 
 def test_top_k():
