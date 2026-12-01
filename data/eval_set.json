@@ -1,0 +1,10 @@
+[
+  {"watched": ["v4"], "relevant": ["v5", "v2", "v1"]},
+  {"watched": ["v3"], "relevant": ["v8"]},
+  {"watched": ["v6"], "relevant": ["v7","v5"]},
+  {"watched": ["v8"], "relevant": ["v3"]},
+  {"watched": ["v1"], "relevant": ["v2","v4"]},
+  {"watched": ["v2"], "relevant": ["v4","v1"]},
+  {"watched": ["v1", "v2"], "relevant": ["v4", "v5"]},
+  {"watched": ["v4", "v3"], "relevant": ["v5", "v8"]}
+]
