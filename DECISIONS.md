@@ -114,3 +114,32 @@
 - **Why:** Encoding runs the model (slow); cosine is cheap math. Cosine compares direction (the mix of meaning), not size; the model's vectors are normalized, so it ranks the same as distance.
 - **Testing:** Tests use hand-made 2-number vectors, so they're fast and have known correct answers without loading the model.
 - **At scale:** New uploads would be encoded on upload and stored in a vector database; here, vectors are built at startup.
+
+## 17. Meaning score: average similarity to the watch history
+- **Decision:** A candidate's meaning score is the average cosine similarity to each watched video (unknown IDs skipped).
+- **Options:** Average, or highest (max) similarity.
+- **Why:** Average rewards fitting the whole history and is stable; max lets one random video dominate. Trade-off: average dilutes mixed interests (a Python video scores lower for a Python + music viewer).
+- **Code:** a running `total` per candidate, so `scores` only ever holds finished averages.
+
+## 18. Two hybrid rankers: tiered and weighted
+- **Tiered:** sort by `(-count, -meaning, id)`. Links always win; meaning only breaks count ties.
+- **Weighted:** `score = weight × (count / known watched) + (1 − weight) × meaning`. Count is scaled to 0–1 first, otherwise raw counts (0, 1, 2…) would drown out meaning (0–1) and the weight would be meaningless.
+- **Not built:** meaning-first tiered. Meaning scores are decimals that almost never tie, so count would never be checked; it would act like embeddings-only, which is already evaluated.
+- **Candidates:** the union of linked and embedded videos, so a video missing from either signal isn't silently dropped.
+- **Tests:** the same tiny data gives opposite orders (tiered → `["linked", "similar"]`, weighted 0.3 → `["similar", "linked"]`).
+
+## 19. Evaluation: precision@3 on a hand-labelled answer key
+- **Decision:** `data/eval_set.json` holds 8 watch histories with the videos a viewer would really want next, written from titles/descriptions only.
+- **Options:** `related` lists as the answer key (rejected: graph-only would grade itself), same category = relevant (rejected: with 2 categories every method scores ~100%, so it can't separate them), hand-labelled (chosen).
+- **Metric:** precision@k divides by k, so returning fewer than k results isn't rewarded. Best possible here is 0.625, since most rows have only 1–2 right answers.
+- **Results** (`evaluate.py`):
+
+  | Method | precision@3 | % of best possible |
+  |---|---|---|
+  | graph-only | 0.46 | 73% |
+  | embeddings-only | 0.54 | 87% |
+  | tiered | 0.58 | 93% |
+  | weighted (0.3 / 0.5 / 0.7) | 0.58 | 93% |
+
+- **Takeaway:** combining links and meaning raised precision@3 from 0.46 to 0.58 (+26%) over graph-only.
+- **Limitation:** 8 videos and 8 rows is small; the hybrids tie, so tiered vs. weighted is still undecided. Next: a ~30-video catalog and ~15–20 rows.
