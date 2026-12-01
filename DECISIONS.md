@@ -131,7 +131,7 @@
 ## 19. Evaluation: precision@3 on a hand-labelled answer key
 - **Decision:** `data/eval_set.json` holds 18 watch histories with the videos a viewer would really want next, written from titles/descriptions only, before running any method.
 - **Options:** `related` lists as the answer key (rejected: graph-only would grade itself), same category = relevant (rejected: with few categories every method scores ~100%, so it can't separate them), hand-labelled (chosen).
-- **Metric:** precision@k divides by k, so returning fewer than k results isn't rewarded. Best possible is 0.722, because some rows have fewer than 3 right answers.
+- **Metric:** precision@k divides by k, so returning fewer than k results isn't rewarded. Best possible is 0.722 (39 max hits / 54 slots), because some rows have fewer than 3 right answers.
 - **Results** (`evaluate.py`, 30 videos, 18 queries):
 
   | Method | precision@3 | % of best possible |
@@ -143,7 +143,7 @@
   | weighted 0.5 / 0.7 | 0.54 | 74% |
 
 - **Takeaway:** neither signal works alone; combined, precision@3 rose from 0.35 to 0.54 (+54% relative, +19 points) over graph-only. Embeddings find "same topic", while links capture "next step in a learning path" (Recursion → DP), so they complement each other. Their scores can't simply be added, because both find the same easy hits.
-- **Earlier run** (8 videos, 8 queries): graph 0.46, embeddings 0.54, hybrids 0.58. Too small to separate methods, which is why the catalog and eval set were grown.
+- **Earlier run** (8 videos, 8 queries, best possible 0.625): graph 0.46 (73%), embeddings 0.54 (87%), hybrids 0.58 (93%). Too small and too easy to separate methods, which is why the catalog and eval set were grown.
 - **Limitation:** 18 queries labelled by one person. Hybrid differences of 0.02 are about one hit, so tiered vs. weighted is still undecided. Next: more queries and a second labeller.
 
 ## 20. Catalog: 30 videos with deliberately incomplete links
