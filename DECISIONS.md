@@ -171,3 +171,11 @@
 - **Startup cost:** the API now loads the embedding model and encodes the catalog once at startup (slower start, fast requests).
 - **Not loaded:** `eval_set.json`; the answer key is only for `evaluate.py`.
 - **Trade-off:** catalog changes need a server restart (same as #13). At scale, new uploads would be encoded on upload and stored in a vector database instead.
+
+## 22. Cache recommendations in memory
+- **Decision:** `api.py` keeps a dict `cache` (created once at startup) keyed by `(sorted watched IDs, k)`; a hit skips `rank_weighted`.
+- **Key design:** IDs are sorted after stripping, so `v1,v4` and `v4,v1` share one entry; `k` is included because different k means a different answer; tuples are used because lists can't be dict keys.
+- **What's cached:** only the recommendations. Unknown-ID checks and warning logs still run on every request, so repeated bad IDs keep showing up in the logs.
+- **Placement:** in the API layer, not inside `rank_weighted`, so evaluation and tests always measure the real ranking logic.
+- **Benchmark** (`benchmark.py`, 50 warm runs each): miss 2.47 ms, hit 1.37 ms (1.8× faster). A first single-request test showed 11×, but that included one-time warm-up costs; averaging after a warm-up removed them. With 30 videos, most of a request is framework overhead; the saving grows with catalog size.
+- **Trade-off:** a plain dict grows with every distinct request. Next step: bound it with an LRU (`OrderedDict`), or a shared cache like Redis at scale.

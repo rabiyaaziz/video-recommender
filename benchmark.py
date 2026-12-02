@@ -4,7 +4,8 @@ import time
 from recommender.recommend import count_related, rank_sort, rank_heap, rank_bucket
 
 from fastapi.testclient import TestClient
-from recommender.api import app
+from recommender.api import app, cache
+
 
 random.seed(42)          # same fake data every run (deterministic!)
 
@@ -45,17 +46,20 @@ for k in [10, None]:
 
 
 
-# Cache benchmark: same request twice through the API
-
+# Cache benchmark: average 50 cache misses vs 50 cache hits
 client = TestClient(app)
 url = "/recommend?watched=v1,v4&k=5"
+client.get(url)                       # warm-up: pay one-time startup costs first
 
 start = time.perf_counter()
-client.get(url)                 # first time: computed, then saved
-first = (time.perf_counter() - start) * 1000
+for run in range(RUNS):               # RUNS = 50, defined at the top of the file
+    cache.clear()                     # empty the cache → every request recomputes
+    client.get(url)
+miss = (time.perf_counter() - start) / RUNS * 1000 # average ms per miss
 
 start = time.perf_counter()
-client.get(url)                 # second time: served from the cache
-second = (time.perf_counter() - start) * 1000
+for run in range(RUNS):               # RUNS = 50
+    client.get(url)                   # cache stays full → every request is a hit
+hit = (time.perf_counter() - start) / RUNS * 1000 # average ms per hit
 
-print(f"\ncache: first request {first:.2f} ms, repeat {second:.2f} ms")
+print(f"\ncache: miss {miss:.2f} ms, hit {hit:.2f} ms ({miss / hit:.1f}x faster)")
