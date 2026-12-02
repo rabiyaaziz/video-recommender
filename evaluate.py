@@ -120,3 +120,20 @@ for label, method, weight in compare:
             scores.append(precision_at_k(recommended, row["relevant"], k))
         row_text += f"  {sum(scores) / len(scores):.2f} "
     print(row_text)
+
+
+# 6. Inspect: what does each method actually recommend? Does the outlier (v30, Pasta) ever appear?
+print(f"\nTop {K} per watch history")
+for row in eval_set:
+    print(f"\nwatched {row['watched']}   right answers {row['relevant']}")
+    for label, method, weight in compare:
+        recommended = run_method(method, row["watched"], weight)
+        marks = []
+        for video_id in recommended:
+            if video_id in row["relevant"]:
+                marks.append(video_id + " ✓")
+            elif video_id == "v30":
+                marks.append(video_id + " ⚠ PASTA")
+            else:
+                marks.append(video_id)
+        print(f"  {label:16} {marks}")

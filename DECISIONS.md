@@ -158,6 +158,7 @@
 - **Confidence:** with 18 queries, one row moves precision@1 by about 6 points, so exact numbers are directional. The hybrid winning at every k is the reliable part.
 - **Earlier run** (8 videos, 8 queries, best possible 0.625): graph 0.46 (73%), embeddings 0.54 (87%), hybrids 0.58 (93%). Too small and too easy to separate methods, which is why the catalog and eval set were grown.
 - **Limitation:** 18 queries labelled by one person. Hybrid differences of 0.02 are about one hit, so tiered vs. weighted is still undecided. Next: more queries and a second labeller.
+- **Per-row inspection** (`evaluate.py` step 6): the outlier v30 (Pasta) is never recommended by any method. Graph-only often returns fewer than 3 videos (none for Lo-fi), embeddings-only picks same-topic videos instead of next steps (Big-O → more algorithms instead of Binary Search; Intro ML misses Linear Regression), and the hybrid combines both. Some "misses" are reasonable picks absent from the answer key (Classical Piano → Study With Me), which shows the cost of a single labeller.
 
 ## 20. Catalog: 30 videos with deliberately incomplete links
 - **Decision:** Grew the catalog from 8 to 30 videos across 6 topics (see `data/README.md`).
