@@ -175,6 +175,7 @@
 ## 22. Cache recommendations in memory
 - **Decision:** `api.py` keeps a dict `cache` (created once at startup) keyed by `(sorted watched IDs, k)`; a hit skips `rank_weighted`.
 - **Key design:** IDs are sorted after stripping, so `v1,v4` and `v4,v1` share one entry; `k` is included because different k means a different answer; tuples are used because lists can't be dict keys.
+- **Key cost:** sorting the watched IDs is O(w log w), where w is the number of watched videos (usually a handful), so it's negligible next to ranking, which computes cosine similarity for every candidate against every watched video (about O(n × w × 384)).
 - **What's cached:** only the recommendations. Unknown-ID checks and warning logs still run on every request, so repeated bad IDs keep showing up in the logs.
 - **Placement:** in the API layer, not inside `rank_weighted`, so evaluation and tests always measure the real ranking logic.
 - **Benchmark** (`benchmark.py`, 50 warm runs each): miss 2.47 ms, hit 1.37 ms (1.8× faster). A first single-request test showed 11×, but that included one-time warm-up costs; averaging after a warm-up removed them. With 30 videos, most of a request is framework overhead; the saving grows with catalog size.
