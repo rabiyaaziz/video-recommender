@@ -16,19 +16,20 @@ EXAMPLE (one row, K = 3)
 
 BEST POSSIBLE SCORE
   A row can't score more hits than it has right answers.
-  {"watched": ["v3"], "relevant": ["v8"]} has 1 right answer,
+  {"watched": ["v21"], "relevant": ["v22"]} has 1 right answer,
   so even a perfect method gets at most 1 hit out of 3 slots.
+  Current set: 39 max hits / (18 rows × 3 slots = 54) = 0.722
 
-  Current set: max hits per row = 3, 1, 2, 1, 2, 2, 2, 2 = 15
-               total slots      = 8 rows × 3 = 24
-               best possible    = 15 / 24 = 0.625
-
-RESULTS (Nov 30, 8 videos, 8 rows)
-  graph-only       0.46  (11/24 hits, 73% of best)
-  embeddings-only  0.54  (13/24 hits, 87% of best)
-  tiered/weighted  0.58  (14/24 hits, 93% of best)
-  → combining links + meaning: 0.46 → 0.58 (+26%) over graph-only
-  → hybrids tie: the set is too small to separate them (next: bigger catalog)
+RESULTS (Nov 30, 30 videos, 18 rows)
+  graph-only       0.35  (49% of best)
+  embeddings-only  0.33  (46% of best)
+  tiered           0.54  (74% of best)
+  weighted 0.3     0.52  (72% of best)
+  weighted 0.5/0.7 0.54  (74% of best)
+  → combining links + meaning: 0.35 → 0.54 (+54%) over graph-only
+  → neither signal alone is enough: embeddings = "same topic", links = "next step"
+  (earlier run, 8 videos / 8 rows, best possible 0.625:
+   graph 0.46 (73%), embeddings 0.54 (87%), hybrids 0.58 (93%))
 """
 import json
 
@@ -49,15 +50,28 @@ vectors_by_id = embed_all(load_texts("data/videos.json"), model)
 with open("data/eval_set.json") as f:
     eval_set = json.load(f)
 
-# 2. The methods to compare: each takes a watch history, returns a ranked list
-methods = {
-    "graph-only":      lambda w: recommend(w, graph, K),
-    "embeddings-only": lambda w: rank_sort(meaning_scores(w, vectors_by_id), K),
-    "tiered":          lambda w: rank_tiered(w, graph, vectors_by_id, K),
-    "weighted 0.3":    lambda w: rank_weighted(w, graph, vectors_by_id, 0.3, K),
-    "weighted 0.5":    lambda w: rank_weighted(w, graph, vectors_by_id, 0.5, K),
-    "weighted 0.7":    lambda w: rank_weighted(w, graph, vectors_by_id, 0.7, K),
-}
+
+# 2. One function that runs any method by name
+def run_method(method, watched, weight=None, k=K):
+    if method == "graph-only":
+        return recommend(watched, graph, k)
+    if method == "embeddings-only":
+        return rank_sort(meaning_scores(watched, vectors_by_id), k)
+    if method == "tiered":
+        return rank_tiered(watched, graph, vectors_by_id, k)
+    if method == "weighted":
+        return rank_weighted(watched, graph, vectors_by_id, weight, k)
+
+
+# Each entry: (label to print, method name, weight)
+methods = [
+    ("graph-only", "graph-only", None),
+    ("embeddings-only", "embeddings-only", None),
+    ("tiered", "tiered", None),
+]
+# Weight sweep: 0.0 = meaning only, 1.0 = links only
+for weight in [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]:
+    methods.append((f"weighted {weight}", "weighted", weight))
 
 # 3. Best possible score (a row can't score more hits than it has right answers)
 max_hits = 0
@@ -68,10 +82,41 @@ best_possible = max_hits / (K * len(eval_set))
 # 4. Score each method on every row, then average
 print(f"precision@{K} over {len(eval_set)} watch histories")
 print(f"best possible: {best_possible:.3f}\n")
-for name, method in methods.items():
+for label, method, weight in methods:
     scores = []
     for row in eval_set:
-        recommended = method(row["watched"])
+        recommended = run_method(method, row["watched"], weight)
         scores.append(precision_at_k(recommended, row["relevant"], K))
     average = sum(scores) / len(scores)
-    print(f"{name:16} {average:.2f}   ({average / best_possible:.0%} of best possible)")
+    print(f"{label:16} {average:.2f}   ({average / best_possible:.0%} of best possible)")
+
+
+# 5. Does the result hold at other k? (compact table)
+compare = [
+    ("graph-only", "graph-only", None),
+    ("embeddings-only", "embeddings-only", None),
+    ("tiered", "tiered", None),
+    ("weighted 0.5", "weighted", 0.5),
+]
+k_values = [1, 2, 3, 4, 5]
+
+print("\nprecision@k for k = 1..5")
+print(f"{'':16}" + "".join(f"  k={k}  " for k in k_values))
+
+best_text = f"{'best possible':16}"
+for k in k_values:
+    hits = 0
+    for row in eval_set:
+        hits += min(k, len(row["relevant"]))
+    best_text += f"  {hits / (k * len(eval_set)):.2f} "
+print(best_text)
+
+for label, method, weight in compare:
+    row_text = f"{label:16}"
+    for k in k_values:
+        scores = []
+        for row in eval_set:
+            recommended = run_method(method, row["watched"], weight, k)
+            scores.append(precision_at_k(recommended, row["relevant"], k))
+        row_text += f"  {sum(scores) / len(scores):.2f} "
+    print(row_text)

@@ -124,6 +124,8 @@
 ## 18. Two hybrid rankers: tiered and weighted
 - **Tiered:** sort by `(-count, -meaning, id)`. Links always win; meaning only breaks count ties.
 - **Weighted:** `score = weight × (count / known watched) + (1 − weight) × meaning`. Count is scaled to 0–1 first, otherwise raw counts (0, 1, 2…) would drown out meaning (0–1) and the weight would be meaningless.
+- **Weight sweep (0.0–1.0):** 0.0 scores 0.33 (matches embeddings-only) and 1.0 scores 0.35 (matches graph-only), confirming the formula. Every weight from 0.4 to 0.9 scores 0.54, a flat plateau, so 0.5 is a robust default in the middle of it, not a lucky pick.
+- **Implementation note:** the sweep first used lambdas in a loop, which risks Python's late-binding bug (every lambda would read the last weight). Replaced them with a plain `run_method()` function and (label, method, weight) tuples.
 - **Not built:** meaning-first tiered. Meaning scores are decimals that almost never tie, so count would never be checked; it would act like embeddings-only, which is already evaluated.
 - **Candidates:** the union of linked and embedded videos, so a video missing from either signal isn't silently dropped.
 - **Tests:** the same tiny data gives opposite orders (tiered → `["linked", "similar"]`, weighted 0.3 → `["similar", "linked"]`).
@@ -143,6 +145,17 @@
   | weighted 0.5 / 0.7 | 0.54 | 74% |
 
 - **Takeaway:** neither signal works alone; combined, precision@3 rose from 0.35 to 0.54 (+54% relative, +19 points) over graph-only. Embeddings find "same topic", while links capture "next step in a learning path" (Recursion → DP), so they complement each other. Their scores can't simply be added, because both find the same easy hits.
+- **Robustness across k:** the hybrid beats both single signals at every k from 1 to 5, staying at 70–78% of the best possible. Compared as % of best, because raw scores shrink as k grows.
+
+  | k | best possible | graph-only | embeddings-only | hybrid |
+  |---|---|---|---|---|
+  | 1 | 1.00 | 0.50 | 0.44 | **0.78** |
+  | 3 | 0.72 | 0.35 | 0.33 | **0.54** |
+  | 5 | 0.47 | 0.21 | 0.30 | **0.36** |
+
+- **Top pick:** at k = 1 the hybrid's first recommendation is right 78% of the time vs 50% for graph-only. At k = 4–5 embeddings overtake graph-only, because graph-only runs out of linked videos.
+- **Why k = 3 is the headline:** most labelled queries have 1–3 right answers; larger k mostly counts empty slots.
+- **Confidence:** with 18 queries, one row moves precision@1 by about 6 points, so exact numbers are directional. The hybrid winning at every k is the reliable part.
 - **Earlier run** (8 videos, 8 queries, best possible 0.625): graph 0.46 (73%), embeddings 0.54 (87%), hybrids 0.58 (93%). Too small and too easy to separate methods, which is why the catalog and eval set were grown.
 - **Limitation:** 18 queries labelled by one person. Hybrid differences of 0.02 are about one hit, so tiered vs. weighted is still undecided. Next: more queries and a second labeller.
 
