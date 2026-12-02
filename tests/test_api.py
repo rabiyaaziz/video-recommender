@@ -2,6 +2,8 @@ from fastapi.testclient import TestClient
 
 from recommender.api import app
 
+import recommender.api as api # import the module (not CACHE_SIZE) so monkeypatch changes the value the route reads
+
 client = TestClient(app)
 
 
@@ -30,3 +32,16 @@ def test_unknown_id_reported():
 def test_spaces_after_commas():
     response = client.get("/recommend?watched=v1, v4&k=2")
     assert response.json() == {"recommendations": ["v5", "v2"], "unknown_ids": []}
+
+
+def test_lru_evicts_least_recently_used(monkeypatch):
+    monkeypatch.setattr(api, "CACHE_SIZE", 2)   # tiny limit for this test only; pytest restores 1000 afterwards
+    api.cache.clear()                           # start empty so entries from earlier tests don't affect the result
+
+    client.get("/recommend?watched=v1&k=3")     # A (miss) → [A]
+    client.get("/recommend?watched=v2&k=3")     # B (miss) → [A, B]
+    client.get("/recommend?watched=v1&k=3")     # A (hit)  → [B, A]
+    client.get("/recommend?watched=v3&k=3")     # C (miss) → [B, A, C] → evict B → [A, C]
+
+    # keys are (tuple of sorted IDs, k); ("v1",) needs the comma to be a one-item tuple
+    assert list(api.cache.keys()) == [(("v1",), 3), (("v3",), 3)]

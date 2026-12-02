@@ -7,6 +7,8 @@ from recommender.embeddings import embed_all, load_texts
 from recommender.hybrid import rank_weighted
 from recommender.loader import load_graph
 
+from collections import OrderedDict
+
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +16,8 @@ app = FastAPI()
 graph = load_graph("data/videos.json")
 model = SentenceTransformer("all-MiniLM-L6-v2")
 vectors_by_id = embed_all(load_texts("data/videos.json"), model)
-cache={}
+CACHE_SIZE = 1000
+cache=OrderedDict()
 
 
 @app.get("/recommend")
@@ -47,9 +50,12 @@ def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1))
 
     if key in cache:
         recommendations = cache[key]    # cache hit: skip the expensive ranking
+        cache.move_to_end(key)          # hit: mark as most recently used
     else:
         recommendations = rank_weighted(watched_list, graph, vectors_by_id, k=k)
         cache[key] = recommendations    # save for next time
+        if len(cache) > CACHE_SIZE:
+            cache.popitem(last=False)   # over the limit: remove the least recently used
 
     return {
         "recommendations": recommendations,
