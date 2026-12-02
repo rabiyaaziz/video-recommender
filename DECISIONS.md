@@ -163,3 +163,11 @@
 - **Decision:** Grew the catalog from 8 to 30 videos across 6 topics (see `data/README.md`).
 - **Why:** 8 videos had too few "wrong" options, so every method looked decent. Links are left incomplete on purpose, like real hand-curated data, and 3 videos have no links (cold start), so the evaluation can show where embeddings help.
 - **Bug found:** a test used `v10` as a fake unknown ID; once v10 became a real video, the test failed. Fixed with `v999`. Lesson: test IDs shouldn't be able to collide with real data.
+
+## 21. The API serves weighted 0.5
+- **Decision:** `/recommend` now uses `rank_weighted` (weight 0.5) instead of graph-only.
+- **Why:** The evaluation showed graph-only is the weakest live option (precision@3 0.35 vs 0.54). Tiered and weighted tied; weighted was chosen because it can rank a strongly related unlinked video above a weakly linked one, and 0.5 sits in the middle of the weight sweep's plateau.
+- **Weight not exposed in the URL:** it's a tuning decision backed by evaluation, not something callers should change.
+- **Startup cost:** the API now loads the embedding model and encodes the catalog once at startup (slower start, fast requests).
+- **Not loaded:** `eval_set.json`; the answer key is only for `evaluate.py`.
+- **Trade-off:** catalog changes need a server restart (same as #13). At scale, new uploads would be encoded on upload and stored in a vector database instead.
