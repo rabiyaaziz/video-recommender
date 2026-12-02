@@ -173,7 +173,7 @@
 - **Trade-off:** catalog changes need a server restart (same as #13). At scale, new uploads would be encoded on upload and stored in a vector database instead.
 
 ## 22. Cache recommendations in memory
-- **Decision:** `api.py` keeps a dict `cache` (created once at startup) keyed by `(sorted watched IDs, k)`; a hit skips `rank_weighted`.
+- **Decision:** `api.py` keeps an LRU cache (`OrderedDict`, created once at startup) keyed by `(sorted watched IDs, k)`; a hit skips `rank_weighted`.
 - **Key design:** IDs are sorted after stripping, so `v1,v4` and `v4,v1` share one entry; `k` is included because different k means a different answer; tuples are used because lists can't be dict keys.
 - **Key cost:** sorting the watched IDs is O(w log w), where w is the number of watched videos (usually a handful), so it's negligible next to ranking, which computes cosine similarity for every candidate against every watched video (about O(n × w × 384)).
 - **What's cached:** only the recommendations. Unknown-ID checks and warning logs still run on every request, so repeated bad IDs keep showing up in the logs.
