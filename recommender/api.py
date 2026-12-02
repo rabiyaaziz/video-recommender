@@ -19,6 +19,13 @@ vectors_by_id = embed_all(load_texts("data/videos.json"), model)
 
 @app.get("/recommend")
 def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1)):
+    """Recommend videos for a watch history.
+
+    Ranks candidates with a weighted hybrid (0.5): half from hand-written
+    links, half from meaning (sentence-embedding similarity), so unlinked
+    but related videos can still be recommended. Unknown IDs are skipped
+    and returned in `unknown_ids`.
+    """
     watched_list = watched.split(",")
 
     for i in range(len(watched_list)):
