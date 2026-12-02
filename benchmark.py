@@ -3,6 +3,9 @@ import time
 
 from recommender.recommend import count_related, rank_sort, rank_heap, rank_bucket
 
+from fastapi.testclient import TestClient
+from recommender.api import app
+
 random.seed(42)          # same fake data every run (deterministic!)
 
 NUM_VIDEOS = 10000
@@ -39,3 +42,20 @@ for k in [10, None]:
     print("sort:  ", round(time_it(rank_sort, k), 3), "ms")
     print("heap:  ", round(time_it(rank_heap, k), 3), "ms")
     print("bucket:", round(time_it(rank_bucket, k), 3), "ms")
+
+
+
+# Cache benchmark: same request twice through the API
+
+client = TestClient(app)
+url = "/recommend?watched=v1,v4&k=5"
+
+start = time.perf_counter()
+client.get(url)                 # first time: computed, then saved
+first = (time.perf_counter() - start) * 1000
+
+start = time.perf_counter()
+client.get(url)                 # second time: served from the cache
+second = (time.perf_counter() - start) * 1000
+
+print(f"\ncache: first request {first:.2f} ms, repeat {second:.2f} ms")

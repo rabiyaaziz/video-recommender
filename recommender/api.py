@@ -14,7 +14,7 @@ app = FastAPI()
 graph = load_graph("data/videos.json")
 model = SentenceTransformer("all-MiniLM-L6-v2")
 vectors_by_id = embed_all(load_texts("data/videos.json"), model)
-
+cache={}
 
 
 @app.get("/recommend")
@@ -26,12 +26,14 @@ def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1))
     but related videos can still be recommended. Unknown IDs are skipped
     and returned in `unknown_ids`.
     """
+    
     watched_list = watched.split(",")
 
     for i in range(len(watched_list)):
         watched_list[i] = watched_list[i].strip()
 
     unknown = []
+    
     
     for video_id in watched_list:
         if video_id not in graph:
@@ -40,7 +42,18 @@ def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1))
     if unknown:
         logger.warning("Unknown video ids: %s", unknown)
 
+    watched_list.sort()
+    key = (tuple(watched_list), k)      # sorted → any order hits the same entry; k included because k=1 and k=5 are different answers
+
+    if key in cache:
+        recommendations = cache[key]    # cache hit: skip the expensive ranking
+    else:
+        recommendations = rank_weighted(watched_list, graph, vectors_by_id, k=k)
+        cache[key] = recommendations    # save for next time
+
     return {
-        "recommendations": rank_weighted(watched_list, graph, vectors_by_id, k=k),
+        "recommendations": recommendations,
         "unknown_ids": unknown,
     }
+
+    
