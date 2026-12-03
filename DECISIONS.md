@@ -183,3 +183,13 @@
 - **Bounded with LRU:** the cache is an `OrderedDict` capped at 1,000 entries. A hit moves the entry to the end (`move_to_end`); when a miss pushes it over the limit, the least recently used entry is removed (`popitem(last=False)`). Both are O(1). A plain queue wouldn't work, since it evicts by insertion order even if an entry was just used. A test proves eviction with a limit of 2 (via `monkeypatch`), clearing the cache first because earlier API tests already fill it. At scale: a shared cache like Redis, so multiple servers share hits.
 - **Memory:** OrderedDict uses a bit more memory per entry (it keeps links for ordering), but the 1,000-entry cap makes total memory bounded, which a plain dict can't guarantee.
 - **Why 1,000:** a safe placeholder (only a few MB). With real traffic, I'd measure hit rate at different sizes and pick the smallest cap where hits stop improving.
+
+## 23. Package the API with Docker
+- **Decision:** A `Dockerfile` builds an image with Python 3.15-slim, the dependencies, the embedding model and the code; `CMD` starts Uvicorn.
+- **Why:** The same image runs identically on my laptop and in the cloud (Cloud Run runs container images), with no "works on my machine" setup.
+- **Layer order:** `requirements.txt` is copied and installed before the code, so code-only changes reuse the slow pip install from cache (rebuilds take seconds).
+- **Measured:** cold build 110.1s → rebuild after a code change 0.5s; the pip install and model download are reused from cache, and only the code layer is rebuilt.
+- **CPU-only PyTorch:** installed from PyTorch's CPU index; the default Linux build includes GPU libraries this service doesn't need, making the image much larger.
+- **Model baked in:** downloaded at build time, so containers start without fetching it from the internet.
+- **Startup command:** `--host 0.0.0.0` so requests from outside the container reach it; the port comes from `$PORT` (default 8080), which Cloud Run sets. `exec` makes Uvicorn the main process so it receives stop signals directly and shuts down cleanly.
+- **`.dockerignore`:** excludes `venv/` (built for macOS, not Linux), caches and `.git/`.
