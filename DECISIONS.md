@@ -28,7 +28,7 @@
 ## 5. Ranking: count with a dict, then sort
 - **Decision:** Count how many watched videos point to each related video, then sort by count (highest first).
 - **Options:** A set for deduping plus separate counting, or a dict alone.
-- **Why:** Dict keys are unique, so one dict both dedupes and counts. My interview version used `seen.add()` to dedupe; once I added counting, that became redundant, so I removed it. `seen` now holds only watched videos.
+- **Why:** Dict keys are unique, so one dict both dedupes and counts. My first version used `seen.add()` to dedupe; once I added counting, that became redundant, so I removed it. `seen` now holds only watched videos.
 - **Sorting:** `.sort()` sorts in place; `sorted()` would create a copy I don't need.
 - **Trade-off:** Sorting every candidate is O(m log m), even if I only need the top k. A heap could do O(m log k). I compared them on Day 3: see #9.
 
