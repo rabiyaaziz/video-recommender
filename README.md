@@ -54,6 +54,15 @@ python evaluate.py      # precision@k for every method, k = 1..5, weight sweep, 
 python benchmark.py     # ranking strategies + cache benchmark
 ```
 
+### With Docker
+
+```bash
+docker build -t video-recommender .
+docker run -p 8080:8080 video-recommender
+```
+
+Then open **http://localhost:8080/docs**.
+
 ## Evaluation
 
 The answer key (`data/eval_set.json`) was written by hand from video titles and descriptions only, **without** looking at the `related` links. Otherwise link-only ranking would just be grading itself.
