@@ -2,6 +2,9 @@
 
 A hybrid video recommendation API that combines **hand-written "watch next" links** with **semantic similarity from sentence embeddings**, evaluated against a hand-labelled answer key.
 
+**Live demo:** https://video-recommender-1096199199799.northamerica-northeast2.run.app
+(opens the interactive API docs; try `watched = v21`. The first request after idle may take a few seconds while the server wakes up)
+
 ## Why I built this
 
 I kept noticing how YouTube recommends videos I didn't expect, yet they're exactly what I want to watch next, and how the ads I see always seem to know what I'll want to buy. I wanted to know how that actually works, so I built my own recommender and measured every decision instead of guessing. The most interesting discovery: neither signal works alone. Hand-written links know what comes *next*, embeddings know what's *similar*, and combining them beat links alone by over 50%.
@@ -14,7 +17,7 @@ I kept noticing how YouTube recommends videos I didn't expect, yet they're exact
 | Top pick correct (precision@1) | **78%** hybrid vs 50% links-only |
 | Ranking speed (top 10 of 6,136 candidates) | **2.90 ms → 0.37 ms** (87% faster) with bucket sort vs full sort |
 | Repeated requests | **1.8× faster** with an LRU cache (50 warm runs) |
-| Tests | **23** (logic, embeddings, ranking, metrics, API, cache eviction) |
+| Tests | **24** (logic, embeddings, ranking, metrics, API, cache eviction) |
 
 Every choice behind these numbers is written down with its options and trade-offs in **[DECISIONS.md](DECISIONS.md)**.
 
@@ -62,6 +65,14 @@ docker run -p 8080:8080 video-recommender
 ```
 
 Then open **http://localhost:8080/docs**.
+
+### Deployment
+
+Deployed on **Google Cloud Run** (Toronto region) from the same Dockerfile:
+
+```bash
+gcloud run deploy video-recommender --source . --region northamerica-northeast2 --allow-unauthenticated --memory 2Gi --max-instances 2
+```
 
 ## Evaluation
 
