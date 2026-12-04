@@ -193,3 +193,14 @@
 - **Model baked in:** downloaded at build time, so containers start without fetching it from the internet.
 - **Startup command:** `--host 0.0.0.0` so requests from outside the container reach it; the port comes from `$PORT` (default 8080), which Cloud Run sets. `exec` makes Uvicorn the main process so it receives stop signals directly and shuts down cleanly.
 - **`.dockerignore`:** excludes `venv/` (built for macOS, not Linux), caches and `.git/`.
+
+## 24. Deploy to Google Cloud Run
+- **Decision:** Deployed the Docker image to Cloud Run (Toronto region) with `gcloud run deploy --source .`; live at https://video-recommender-1096199199799.northamerica-northeast2.run.app
+- **Why Cloud Run:** runs a container without managing servers and scales to zero when idle, so a low-traffic demo costs about $0.
+- **Build on Google's machines (`--source`):** my Mac is ARM; Cloud Run runs x86. Building in Cloud Build produces the right architecture automatically.
+- **Settings:** `--memory 2Gi` (PyTorch + model), `--max-instances 2` (caps cost if a bot spams the link), `--allow-unauthenticated` (public demo).
+- **Trade-off:** scale to zero means a cold start (~10–30 s) on the first request after idle, while the model loads.
+- **Cost safety:** $5 monthly budget alert; image cleanup keeps only the 2 most recent versions.
+- **Permission fix:** first deploy failed because the default build service account lacked permissions; granted it `roles/run.builder`.
+- **Root redirect:** `/` returns a 307 to `/docs`, so the bare link opens the interactive docs instead of "Not Found". The test uses `follow_redirects=False` to check the redirect itself (307 + location `/docs`); following it would only see the final page and would still pass if the redirect were replaced by any page that returns 200. A test should check the behaviour I built, not just that something worked in the end.
+- **Input hint:** `watched` has a description and example (`v21`) so visitors know the ID format.

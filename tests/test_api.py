@@ -45,3 +45,11 @@ def test_lru_evicts_least_recently_used(monkeypatch):
 
     # keys are (tuple of sorted IDs, k); ("v1",) needs the comma to be a one-item tuple
     assert list(api.cache.keys()) == [(("v1",), 3), (("v3",), 3)]
+
+
+def test_root_redirects_to_docs():
+    # follow_redirects=False: stop at the 307 so we can check the redirect itself,
+    # instead of following it and only seeing the final /docs page
+    response = client.get("/", follow_redirects=False)
+    assert response.status_code == 307
+    assert response.headers["location"] == "/docs"

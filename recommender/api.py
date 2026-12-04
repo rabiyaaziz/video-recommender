@@ -1,5 +1,6 @@
 import logging
 
+from fastapi.responses import RedirectResponse
 from fastapi import FastAPI, Query
 from sentence_transformers import SentenceTransformer
 
@@ -19,9 +20,19 @@ vectors_by_id = embed_all(load_texts("data/videos.json"), model)
 CACHE_SIZE = 1000
 cache=OrderedDict()
 
+@app.get("/", include_in_schema=False)
+def root():
+    """Send visitors of the bare URL to the interactive docs."""
+    return RedirectResponse(url="/docs")
 
 @app.get("/recommend")
-def get_recommendations(watched: str, k: int | None = Query(default=None, ge=1)):
+def get_recommendations(
+    watched: str = Query(
+        description="Comma-separated video IDs, e.g. v21 or v1,v4 (IDs run v1 to v30)",
+        examples=["v21"],
+    ),
+    k: int | None = Query(default=None, ge=1),
+):    
     """Recommend videos for a watch history.
 
     Ranks candidates with a weighted hybrid (0.5): half from hand-written
