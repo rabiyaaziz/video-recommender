@@ -1,6 +1,7 @@
+import recommender.explain as explain
 from recommender.explain import build_prompt
 import httpx
-import recommender.explain as explain
+
 
 
 def test_prompt_includes_the_real_scores():
