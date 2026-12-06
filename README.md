@@ -17,7 +17,7 @@ I kept noticing how YouTube recommends videos I didn't expect, yet they're exact
 | Top pick correct (precision@1) | **78%** hybrid vs 50% links-only |
 | Ranking speed (top 10 of 6,136 candidates) | **2.90 ms → 0.37 ms** (87% faster) with bucket sort vs full sort |
 | Repeated requests | **1.8× faster** with an LRU cache (50 warm runs) |
-| Tests | **24** (logic, embeddings, ranking, metrics, API, cache eviction) |
+| Tests | **26** (logic, embeddings, ranking, metrics, API, cache eviction) |
 
 Every choice behind these numbers is written down with its options and trade-offs in **[DECISIONS.md](DECISIONS.md)**.
 
@@ -100,7 +100,7 @@ recommender/
   metrics.py     precision@k
   api.py         FastAPI endpoint, validation, LRU cache
 data/            30-video catalog + hand-labelled eval set (see data/README.md)
-tests/           23 pytest tests
+tests/           26 pytest tests
 evaluate.py      quality experiment
 benchmark.py     speed experiment
 DECISIONS.md     every design decision with options and trade-offs
