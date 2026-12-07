@@ -3,7 +3,7 @@
 A hybrid video recommendation API that combines **hand-written "watch next" links** with **semantic similarity from sentence embeddings**, evaluated against a hand-labelled answer key.
 
 **Live demo:** https://video-recommender-1096199199799.northamerica-northeast2.run.app
-(opens the interactive API docs; try `watched = v21`. The first request after idle may take a few seconds while the server wakes up)
+(opens the interactive API docs; see `GET /videos` for every ID and title, then try `watched = v1,v4`. The first request after idle can take ~30 s while the server loads the model; after that, ~0.1 s)
 
 ## Why I built this
 
@@ -17,14 +17,15 @@ I kept noticing how YouTube recommends videos I didn't expect, yet they're exact
 | Top pick correct (precision@1) | **78%** hybrid vs 50% links-only |
 | Ranking speed (top 10 of 6,136 candidates) | **2.90 ms → 0.37 ms** (87% faster) with bucket sort vs full sort |
 | Repeated requests | **1.8× faster** with an LRU cache (50 warm runs) |
-| Tests | **26** (logic, embeddings, ranking, metrics, API, cache eviction) |
+| Docker rebuild after a code change | **110.1 s → 0.5 s** by installing dependencies before copying code |
+| Tests | **31** (logic, embeddings, ranking, metrics, API, cache eviction, redirect, LLM prompt and failure path) |
 
 Every choice behind these numbers is written down with its options and trade-offs in **[DECISIONS.md](DECISIONS.md)**.
 
 ## How it works
 
 ```
-GET /recommend?watched=v21&k=3
+GET /recommend?watched=v1,v4&k=3
         │
         ▼
  FastAPI (validates input, LRU cache)
@@ -35,10 +36,37 @@ GET /recommend?watched=v21&k=3
  + 0.5 × meaning  (average cosine similarity of all-MiniLM-L6-v2 embeddings)
         │
         ▼
- {"recommendations": ["v19", "v1", "v22"], "unknown_ids": []}
+ {
+   "recommendations": ["v5", "v2", "v9"],
+   "unknown_ids": [],
+   "titles": {"v1": "Intro to Python", "v4": "Python Dicts",
+              "v5": "Hash Maps Explained", "v2": "Python Lists", "v9": "Python Sets"}
+ }
 ```
 
-`v22` (Building a REST API) has **no links at all**, so link-only ranking can never recommend it. The embeddings find it by meaning. That's the cold-start problem this project addresses.
+`titles` lets a person judge the picks without looking up IDs: *Intro to Python + Python Dicts → Hash Maps Explained*.
+
+Some videos have **no links at all** (for example `v22`, Building a REST API), so link-only ranking can never recommend them. The embeddings find them by meaning. That's the cold-start problem this project addresses.
+
+## "Why this video?" (local LLM)
+
+With [Ollama](https://ollama.com) running locally, `?explain=true` adds a one-sentence explanation for the top pick, written by Llama 3.2 3B and grounded in the recommender's real scores (link count and topic similarity):
+
+```bash
+ollama pull llama3.2:3b
+EXPLAIN_ENABLED=1 uvicorn recommender.api:app --reload
+```
+
+Example for `watched = v1,v4`:
+
+```json
+"explanation": {
+  "video": "v5",
+  "text": "This is a good next video because it builds upon the concepts introduced in the \"Intro to Python\" video, providing a more in-depth exploration of Python dictionaries, which are a fundamental data structure in Python."
+}
+```
+
+It's local-only: the live demo returns `"explanation": null`, because running an LLM in the public app would either add gigabytes to the image or expose a paid API to anyone with the link (see DECISIONS #25).
 
 ## Run it
 
@@ -98,9 +126,10 @@ recommender/
   embeddings.py  text → vectors, similarity, meaning scores
   hybrid.py      tiered and weighted hybrid rankers
   metrics.py     precision@k
-  api.py         FastAPI endpoint, validation, LRU cache
+  explain.py     grounded LLM prompt + Ollama client
+  api.py         FastAPI endpoints (/recommend, /videos), validation, LRU cache
 data/            30-video catalog + hand-labelled eval set (see data/README.md)
-tests/           26 pytest tests
+tests/           31 pytest tests
 evaluate.py      quality experiment
 benchmark.py     speed experiment
 DECISIONS.md     every design decision with options and trade-offs
@@ -115,3 +144,4 @@ DECISIONS.md     every design decision with options and trade-offs
 | Hand-written links | Links learned from viewing data ("people who watched X next watched Y") |
 | In-memory LRU cache | A shared cache (e.g. Redis) across many servers |
 | Hand-labelled evaluation | A/B tests on real engagement |
+| Local LLM explanations | A hosted model behind authentication and rate limits |
