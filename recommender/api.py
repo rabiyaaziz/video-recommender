@@ -1,12 +1,15 @@
 import logging
+import json
+import os
 
 from fastapi.responses import RedirectResponse
 from fastapi import FastAPI, Query
 from sentence_transformers import SentenceTransformer
 
-from recommender.embeddings import embed_all, load_texts
+from recommender.embeddings import embed_all, load_texts, meaning_scores
 from recommender.hybrid import rank_weighted
 from recommender.loader import load_graph
+from recommender.explain import ask_llm, build_prompt
 
 from collections import OrderedDict
 
@@ -18,7 +21,28 @@ graph = load_graph("data/videos.json")
 model = SentenceTransformer("all-MiniLM-L6-v2")
 vectors_by_id = embed_all(load_texts("data/videos.json"), model)
 CACHE_SIZE = 1000
-cache=OrderedDict()
+cache = OrderedDict()
+
+# Off unless EXPLAIN_ENABLED=1: Cloud Run has no Ollama, so the live app never tries it
+EXPLAIN_ENABLED = os.environ.get("EXPLAIN_ENABLED") == "1"
+
+with open("data/videos.json") as f:
+    titles = {video["id"]: video["title"] for video in json.load(f)}
+
+
+def explain_top_pick(watched_list, recommendations):
+    """Explain the top recommendation with the local LLM, or return None."""
+    if not EXPLAIN_ENABLED or not recommendations:
+        return None
+    top = recommendations[0]
+    known = [w for w in watched_list if w in graph]
+    linked_count = sum(1 for w in known if top in graph[w])
+    similarity = meaning_scores(watched_list, vectors_by_id).get(top, 0)
+    prompt = build_prompt(
+        [titles[w] for w in known], titles[top], linked_count, len(known), similarity
+    )
+    return ask_llm(prompt)
+
 
 @app.get("/", include_in_schema=False)
 def root():
@@ -32,6 +56,7 @@ def get_recommendations(
         examples=["v21"],
     ),
     k: int | None = Query(default=None, ge=1),
+    explain: bool = Query(default=False, description="Add an LLM explanation for the top pick (local only)"),
 ):    
     """Recommend videos for a watch history.
 
@@ -68,9 +93,10 @@ def get_recommendations(
         if len(cache) > CACHE_SIZE:
             cache.popitem(last=False)   # over the limit: remove the least recently used
 
-    return {
-        "recommendations": recommendations,
-        "unknown_ids": unknown,
-    }
+    response = {"recommendations": recommendations, "unknown_ids": unknown}
+    if explain:
+        response["explanation"] = explain_top_pick(watched_list, recommendations)
+    return response
+    
 
     

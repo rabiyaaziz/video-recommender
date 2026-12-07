@@ -53,3 +53,15 @@ def test_root_redirects_to_docs():
     response = client.get("/", follow_redirects=False)
     assert response.status_code == 307
     assert response.headers["location"] == "/docs"
+
+
+def test_explain_is_off_by_default():
+    response = client.get("/recommend?watched=v1&k=3&explain=true")
+    assert response.json()["explanation"] is None    # flag not set → no LLM call
+
+
+def test_explain_uses_llm_when_enabled(monkeypatch):
+    monkeypatch.setattr(api, "EXPLAIN_ENABLED", True)                    # pretend the flag is on
+    monkeypatch.setattr(api, "ask_llm", lambda prompt: "fake reason")    # no real Ollama
+    response = client.get("/recommend?watched=v1&k=3&explain=true")
+    assert response.json()["explanation"] == "fake reason"
