@@ -41,7 +41,7 @@ def explain_top_pick(watched_list, recommendations):
     prompt = build_prompt(
         [titles[w] for w in known], titles[top], linked_count, len(known), similarity
     )
-    return ask_llm(prompt)
+    return {"video": top, "text": ask_llm(prompt)}
 
 
 @app.get("/", include_in_schema=False)
@@ -49,10 +49,17 @@ def root():
     """Send visitors of the bare URL to the interactive docs."""
     return RedirectResponse(url="/docs")
 
+
+@app.get("/videos")
+def list_videos():
+    """List every video's ID and title, so visitors know what to put in `watched`."""
+    return [{"id": video_id, "title": title} for video_id, title in titles.items()]
+
+
 @app.get("/recommend")
 def get_recommendations(
     watched: str = Query(
-        description="Comma-separated video IDs, e.g. v21 or v1,v4 (IDs run v1 to v30)",
+        description="Comma-separated video IDs, e.g. v21 or v1,v4. See GET /videos for every ID and title",
         examples=["v21"],
     ),
     k: int | None = Query(default=None, ge=1),
@@ -93,7 +100,12 @@ def get_recommendations(
         if len(cache) > CACHE_SIZE:
             cache.popitem(last=False)   # over the limit: remove the least recently used
 
-    response = {"recommendations": recommendations, "unknown_ids": unknown}
+    shown = [v for v in watched_list if v in titles] + recommendations
+    response = {
+        "recommendations": recommendations,
+        "unknown_ids": unknown,
+        "titles": {v: titles[v] for v in shown},   # so a human can judge the picks
+    }    
     if explain:
         response["explanation"] = explain_top_pick(watched_list, recommendations)
     return response

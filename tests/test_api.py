@@ -10,7 +10,9 @@ client = TestClient(app)
 def test_recommend_ok():
     response = client.get("/recommend?watched=v1,v4&k=2")
     assert response.status_code == 200
-    assert response.json() == {"recommendations": ["v5", "v2"], "unknown_ids": []}
+    data = response.json()
+    assert data["recommendations"] == ["v5", "v2"]
+    assert data["unknown_ids"] == []
 
 
 def test_missing_watched():
@@ -31,7 +33,9 @@ def test_unknown_id_reported():
 
 def test_spaces_after_commas():
     response = client.get("/recommend?watched=v1, v4&k=2")
-    assert response.json() == {"recommendations": ["v5", "v2"], "unknown_ids": []}
+    data = response.json()
+    assert data["recommendations"] == ["v5", "v2"]
+    assert data["unknown_ids"] == []
 
 
 def test_lru_evicts_least_recently_used(monkeypatch):
@@ -64,4 +68,16 @@ def test_explain_uses_llm_when_enabled(monkeypatch):
     monkeypatch.setattr(api, "EXPLAIN_ENABLED", True)                    # pretend the flag is on
     monkeypatch.setattr(api, "ask_llm", lambda prompt: "fake reason")    # no real Ollama
     response = client.get("/recommend?watched=v1&k=3&explain=true")
-    assert response.json()["explanation"] == "fake reason"
+    assert response.json()["explanation"]["text"] == "fake reason"
+
+
+def test_response_includes_titles():
+    data = client.get("/recommend?watched=v1&k=3").json()
+    for video_id in ["v1"] + data["recommendations"]:
+        assert video_id in data["titles"]     # every shown ID has a readable title
+
+
+def test_list_videos():
+    videos = client.get("/videos").json()
+    assert len(videos) == 30
+    assert {"id", "title"} <= set(videos[0])  # each entry has an id and a title
