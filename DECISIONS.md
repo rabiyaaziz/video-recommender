@@ -204,3 +204,16 @@
 - **Permission fix:** first deploy failed because the default build service account lacked permissions; granted it `roles/run.builder`.
 - **Root redirect:** `/` returns a 307 to `/docs`, so the bare link opens the interactive docs instead of "Not Found". The test uses `follow_redirects=False` to check the redirect itself (307 + location `/docs`); following it would only see the final page and would still pass if the redirect were replaced by any page that returns 200. A test should check the behaviour I built, not just that something worked in the end.
 - **Input hint:** `watched` has a description and example (`v21`) so visitors know the ID format.
+- **Cold start measured:** 34.3 s for the first request after idle vs 0.14 s warm. Most of it is loading PyTorch and the embedding model at startup. `--cpu-boost` (extra CPU during startup) didn't noticeably help (still ~30 s). Planned fix: precompute the video vectors at build time so the server doesn't need PyTorch to start.
+
+## 25. "Why this video?" explanations with a local LLM (Ollama)
+- **Decision:** `GET /recommend?explain=true` adds a one-sentence explanation for the top pick, written by Llama 3.2 3B running locally through Ollama.
+- **Grounded, not invented:** the prompt gives the model the recommender's real facts (how many watched videos link to the pick, the similarity score) and says to use only those facts. `similarity_label` turns the score into "low / moderate / high" in code, so the model doesn't misjudge 0.46 as "high".
+- **Model choice (measured):** an early 1B run invented a different video title. At temperature 0 (no randomness), 1B gave the same answer every run but ignored the scores; 3B used them. 3B takes ~1.4 s per call once loaded.
+- **Top pick only:** one call (~1.4 s) instead of three (~4 s).
+- **Behind a flag:** only runs when `EXPLAIN_ENABLED=1`. Cloud Run has no Ollama, so the live app returns `"explanation": null` instead of trying.
+- **Never crashes:** if Ollama is down or slow, `ask_llm` logs a warning and returns `None`; recommendations still come back.
+- **Testing:** only deterministic parts are tested automatically: the prompt (including a check that the score is rounded, since `"0.46" in "0.4632"` is also true), the similarity label boundaries, the failure path, and the API wiring with a fake LLM. Real LLM answers change, so they're checked by hand.
+- **Readable results:** `/recommend` returns a `titles` map and `GET /videos` lists the catalog, so a visitor can judge whether "Intro to Python + Python Dicts → Hash Maps Explained" is a good pick instead of reading bare IDs. The explanation is labelled with the video it describes.
+- **Tests check keys, not whole responses:** adding `titles` broke two tests that compared the entire response dict; they now assert each key they care about, so new fields don't cause false failures.
+- **Limitation:** even 3B doesn't always mention both facts.
