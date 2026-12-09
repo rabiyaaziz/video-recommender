@@ -5,7 +5,7 @@ import httpx
 logger = logging.getLogger(__name__)
 
 OLLAMA_URL = "http://localhost:11434/api/generate"   # Ollama's local server (default port 11434)
-MODEL = "llama3.2:1b"                                # small model: fast enough on a laptop
+MODEL = "llama3.2:3b"                                # small model: fast enough on a laptop
 
 
 def similarity_label(similarity):
