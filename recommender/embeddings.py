@@ -3,7 +3,7 @@
 #3. similar(video_id, k)      → the top k most similar videos
 
 import json
-from sentence_transformers import util
+import math
 from recommender.recommend import rank_sort
 
 
@@ -34,6 +34,27 @@ def embed_all(texts, model):
     return vectors_by_id
 
 
+def cosine(a, b):
+    """Return how similar two vectors' directions are: 1 = same topic, 0 = unrelated."""
+    dot = sum(x * y for x, y in zip(a, b))       # multiply matching numbers, add them up
+    length_a = math.sqrt(sum(x * x for x in a))  # Pythagoras: each arrow's length
+    length_b = math.sqrt(sum(y * y for y in b))
+    return dot / (length_a * length_b)           # divide out length, keep only direction
+
+
+def save_vectors(vectors_by_id, path):
+    """Save {video_id: vector} as JSON (plain lists of floats)."""
+    plain = {video_id: [float(x) for x in vector] for video_id, vector in vectors_by_id.items()}
+    with open(path, "w") as f:
+        json.dump(plain, f)
+
+
+def load_vectors(path):
+    """Load {video_id: vector} saved by save_vectors. No model or PyTorch needed."""
+    with open(path) as f:
+        return json.load(f)
+
+
 def similar(video_id, vectors_by_id, k=None):
     """Return the k videos most similar in meaning to video_id."""
     
@@ -44,8 +65,7 @@ def similar(video_id, vectors_by_id, k=None):
     scores = {}
     for other_id, other_vector in vectors_by_id.items():
         if other_id != video_id:
-            scores[other_id] = float(util.cos_sim(video_vector, other_vector))
-    
+            scores[other_id] = cosine(video_vector, other_vector)
     return rank_sort(scores, k)
 
 def meaning_scores(watched, vectors_by_id):
@@ -62,7 +82,7 @@ def meaning_scores(watched, vectors_by_id):
         for watched_id in watched:
             if watched_id in vectors_by_id:  # skip unknown IDs like v99
                 watched_vector = vectors_by_id[watched_id]
-                total += float(util.cos_sim(candidate_vector, watched_vector))
+                total += cosine(candidate_vector, watched_vector)
                 known_count += 1
 
         if known_count > 0:

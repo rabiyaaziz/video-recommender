@@ -14,6 +14,8 @@ RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTr
 # Copy the code and data last (they change most often)
 COPY recommender/ recommender/
 COPY data/ data/
+# Compute the 30 video vectors once, at build time, so startup never loads the model
+RUN python -m recommender.precompute
 
 # Start the API. Cloud Run tells the app which port to use through $PORT (default 8080)
 # exec replaces the shell with uvicorn, so it receives stop signals directly; sh -c is needed to read $PORT
