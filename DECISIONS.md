@@ -218,3 +218,12 @@
 - **Readable results:** `/recommend` returns a `titles` map and `GET /videos` lists the catalog, so a visitor can judge whether "Intro to Python + Python Dicts → Hash Maps Explained" is a good pick instead of reading bare IDs. The explanation is labelled with the video it describes.
 - **Tests check keys, not whole responses:** adding `titles` broke two tests that compared the entire response dict; they now assert each key they care about, so new fields don't cause false failures.
 - **Limitation:** even 3B doesn't always mention both facts.
+
+## 26. Precompute embeddings at build time (cold start)
+- **Problem:** every cold start imported PyTorch, loaded the model and embedded all 30 videos: 34.3 s before the first response. The vectors are the same every time, so this was repeated work.
+- **Fix:** `precompute.py` embeds the videos once during `docker build` and saves `data/vectors.json`. The API only reads that file, and cosine similarity is now plain Python (`math`) instead of `util.cos_sim`, so the API never imports PyTorch.
+- **Checked:** 31 tests pass; evaluation unchanged (precision@3 0.35 → 0.54), so the new cosine gives the same results.
+- **Measured:** cold start 34.3 s → 2.3 s (~15× faster; one cold request after 15+ min idle, `curl -w time_total`). Warm requests ~0.3 s.
+- **Trade-off:** changing `videos.json` now needs a rebuild (redeploy), not just a restart. Fine for 30 rarely-changing videos. At YouTube scale, an upload pipeline would embed each new video once and store it in a vector database; the serving app would query it and hold no vectors at all.
+- **Not committed:** `data/vectors.json` is gitignored because it's generated from `videos.json`; every deploy rebuilds it, so the two can never disagree.
+- **Not yet done:** PyTorch and the model are still inside the image (needed at build time). A multi-stage build could remove them for a smaller image.
